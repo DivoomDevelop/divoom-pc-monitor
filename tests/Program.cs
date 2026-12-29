@@ -89,7 +89,7 @@ Check(LibreProvider.ChooseCpuTemperature([("CPU Core #1", 60), ("CPU Core #2", 7
 Check(SmartctlParser.Parse("{\"smartctl\":{\"exit_status\":8},\"temperature\":{\"current\":42}}").Value == 42, "SMART health warning does not discard a readable temperature");
 Check(SmartctlParser.Parse("{\"smartctl\":{\"exit_status\":2},\"temperature\":{\"current\":42}}").Value is null, "SMART open failure is not a temperature");
 Check(SmartctlParser.Parse("{}").Value is null, "missing SMART temperature stays missing");
-foreach (int hardware in new[] { 90, 92, 96, 400, 402, 510, 511, 512, 530, 91, 401, 0 })
+foreach (int hardware in new[] { 90, 92, 96, 97, 400, 402, 403, 510, 511, 512, 530, 91, 401, 0 })
 {
     var uri = new DeviceTarget("127.0.0.1", 0, 0, 0, hardware).PostUri;
     bool legacyEndpoint = hardware is 90 or 92 or 400;
@@ -113,7 +113,22 @@ using (var transport = new DivoomTransport(new RecordingHandler()))
     using var payload = JsonDocument.Parse(RecordingHandler.LastBody!);
     Check(payload.RootElement.GetProperty("ScreenList")[0].GetProperty("DispData").GetArrayLength() == 6, "HTTP JSON preserves firmware field casing");
 }
-foreach (var (hardware, clockId) in new[] { (90, (int?)625), (92, (int?)625), (96, (int?)625), (400, (int?)625), (402, (int?)625), (510, (int?)1631), (511, (int?)1631), (512, (int?)1631), (530, (int?)3191), (0, (int?)null), (91, (int?)null), (999, (int?)null) })
+foreach (int hardware in new[] { 96, 97 })
+{
+    using var transport = new DivoomTransport(new RecordingHandler());
+    var target = new DeviceTarget("127.0.0.1", 0, 0, 0, hardware);
+    Check(target.PostUri == new Uri("http://127.0.0.1:9000/divoom_api") && target.UsesScreenList, $"PIXOO64 Hardware {hardware} uses ScreenList on port 9000");
+    await transport.SelectClockAsync(target, CancellationToken.None);
+    using var clock = JsonDocument.Parse(RecordingHandler.LastBody!);
+    Check(clock.RootElement.GetProperty("Command").GetString() == "Channel/SetClockSelectId" && clock.RootElement.GetProperty("ClockId").GetInt32() == 625, $"PIXOO64 Hardware {hardware} selects PC clock 625");
+    await transport.SendAsync(target, DeviceProtocol.Create(snapshot, gpu.Id, disk.Id, 0, now), CancellationToken.None);
+    using var payload = JsonDocument.Parse(RecordingHandler.LastBody!);
+    var screen = payload.RootElement.GetProperty("ScreenList")[0];
+    Check(payload.RootElement.GetProperty("Command").GetString() == "Device/UpdatePCParaInfo" && screen.GetProperty("LcdId").GetInt32() == 0
+        && screen.GetProperty("DispData").EnumerateArray().Select(x => x.GetString()).SequenceEqual(packet.ScreenList[0].DispData),
+        $"PIXOO64 Hardware {hardware} receives six ordered strings on screen zero without a DeviceId");
+}
+foreach (var (hardware, clockId) in new[] { (90, (int?)625), (92, (int?)625), (96, (int?)625), (400, (int?)625), (402, (int?)625), (403, (int?)625), (510, (int?)1631), (511, (int?)1631), (512, (int?)1631), (530, (int?)3191), (0, (int?)null), (91, (int?)null), (999, (int?)null) })
 {
     var handler = new RecordingHandler();
     using var transport = new DivoomTransport(handler);
@@ -144,10 +159,16 @@ using (var transport = new DivoomTransport(compatibility))
     Check(compatibility.ClockIds.SequenceEqual(new int?[] { null, 3191, 3191 }), "Hardware 530 compatibility retries use 3191 and never 625");
 }
 var unmapped = new ClockCompatibilityHandler();
-foreach (int hardware in new[] { 400, 402 })
+foreach (int hardware in new[] { 400, 402, 403 })
 {
     using var transport = new DivoomTransport(new RecordingHandler());
-    await transport.SendAsync(new("127.0.0.1", 0, 4, 1, hardware), packet, CancellationToken.None);
+    var target = new DeviceTarget("127.0.0.1", 0, 4, 1, hardware);
+    await transport.SelectClockAsync(target, CancellationToken.None);
+    using var clock = JsonDocument.Parse(RecordingHandler.LastBody!);
+    Check(DeviceTarget.IsTimeGate(hardware) && clock.RootElement.GetProperty("ClockId").GetInt32() == 625
+        && clock.RootElement.GetProperty("LcdIndex").GetInt32() == 4 && clock.RootElement.GetProperty("LcdIndependence").GetInt32() == 1,
+        $"TimeGate {hardware} selects PC clock on the fifth independent screen");
+    await transport.SendAsync(target, packet, CancellationToken.None);
     using var payload = JsonDocument.Parse(RecordingHandler.LastBody!);
     Check(payload.RootElement.GetProperty("ScreenList")[0].GetProperty("LcdId").GetInt32() == 4
         && payload.RootElement.GetProperty("ScreenList")[0].GetProperty("DispData").EnumerateArray().Select(x => x.GetString()).SequenceEqual(packet.ScreenList[0].DispData)
@@ -275,6 +296,7 @@ var dualGpu = snapshot with { Gpus = [gpu, secondGpu] };
     await selectedSender.StopAsync();
     Check(recorder.LastPacket?.ScreenList[0].DispData[1] == "79%", "selected identical GPU keeps its own load");
 }
+await UpdateChecks.Run(Check);
 Console.WriteLine($"All {passed} regression checks passed.");
 
 sealed class RecordingHandler(string body = "{\"ReturnCode\":0}", HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler

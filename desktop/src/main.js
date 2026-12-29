@@ -1,4 +1,6 @@
 import './styles.css';
+import {getVersion} from '@tauri-apps/api/app';
+import {updateLabel} from './updates.js';
 import {invoke} from '@tauri-apps/api/core';
 import {listen} from '@tauri-apps/api/event';
 import {translator,LAN_NOTICE,SERVICE_ERROR,metric,gb,selectedGpu,selectedDisk,timeGate,endpoint} from './model.js';
@@ -11,6 +13,7 @@ const text=(id,value)=>{const el=$(id),content=value??'';if(el instanceof HTMLTe
 function status(value,error=false){text('status',value);$('status-dot').className='status-dot'+(error?' error':state.running?' sending':'');}
 function translate(){
   t=translator(state.language);
+  text('update',updateLabel(state.language,state.update));
   document.documentElement.lang=state.language;
   document.querySelectorAll('[data-l10n]').forEach(el=>el.textContent=t(el.dataset.l10n));
   $('status').setAttribute('aria-label',t('诊断'));
@@ -84,7 +87,8 @@ on('elevate',async()=>{await preferences();await invoke('restart_as_admin');});
 async function init(){
   document.querySelectorAll('input,select,button:not([data-tab])').forEach(el=>el.disabled=true);translate();
   await listen('monitor',({payload})=>{
-    if(payload.type==='snapshot'){state.snapshot=payload.data;render();}
+    if(payload.type==='update'){state.update=payload;text('update',updateLabel(state.language,payload));}
+    else if(payload.type==='snapshot'){state.snapshot=payload.data;render();}
     else if(payload.type==='status'){setRunning(payload.running);status(payload.data,payload.severity==='error');}
   });
   await listen('service-exited',()=>{state.settings=null;setRunning(false);status(t(SERVICE_ERROR),true);});
@@ -92,7 +96,7 @@ async function init(){
   state.snapshot=state.snapshot||result.snapshot;
   $('language').replaceChildren(new Option(t('跟随系统'),'auto'),...result.languages.map(l=>new Option(l.Name,l.Code)));
   document.querySelectorAll('input,select,button').forEach(el=>el.disabled=false);
-  fillSettings();translate();text('version','v1.3.3');setRunning(result.running);status(result.status);
+  fillSettings();translate();text('app-version','v'+await getVersion());setRunning(result.running);status(result.status);
   await invoke('set_language',{code:state.language});render();
   // Refresh age-sensitive fields even when a collection worker stops responding.
   setInterval(render,1000);

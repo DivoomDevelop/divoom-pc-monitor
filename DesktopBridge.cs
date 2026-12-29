@@ -8,7 +8,7 @@ namespace Divoom.HardwareMonitor;
 public static class DesktopBridge
 {
     public static async Task<int> RunAsync(Func<HardwareSnapshot?> current, Action start, Action restart,
-        Action<Action<HardwareSnapshot>> subscribe, string platform)
+        Action<Action<HardwareSnapshot>> subscribe, string platform, string[] args)
     {
         var options = new JsonSerializerOptions(AppSettings.JsonOptions) { WriteIndented = false };
         using var input = new StreamReader(Console.OpenStandardInput(), Encoding.UTF8);
@@ -40,6 +40,15 @@ public static class DesktopBridge
             Write(new { type = "snapshot", data = snapshot });
         });
         start();
+        var sendGate = new SemaphoreSlim(1, 1);
+        bool ReserveUpdate()
+        {
+            if (!sendGate.Wait(0)) return false;
+            if (!sender.IsRunning) return true;
+            sendGate.Release();
+            return false;
+        }
+        _ = Task.Run(() => DesktopUpdate.Run(args, Write, ReserveUpdate, () => sendGate.Release(), lifetime.Token));
         try
         {
             while (await input.ReadLineAsync() is { } line)
@@ -60,7 +69,7 @@ public static class DesktopBridge
                         if (value.DeviceHardware < 0 || value.DeviceId < 0 || value.LcdIndex is < 0 or > 4 || value.LcdIndependence is < 0 or > 1
                             || !Enum.IsDefined(value.SmartctlMode) || (value.Language != "auto" && !Localizer.Languages.Any(l => l.Code == value.Language))) throw new ArgumentException("Invalid settings");
                         value.DeviceIp = value.DeviceIp.Trim();
-                        value.TimeGate = value.DeviceHardware is 400 or 402;
+                        value.TimeGate = DeviceTarget.IsTimeGate(value.DeviceHardware);
                         return value;
                     }
                     switch (command)
@@ -81,7 +90,9 @@ public static class DesktopBridge
                                 proposed.TimeGate ? proposed.LcdIndependence : 0, proposed.DeviceHardware, localToken);
                             _ = target.PostUri;
                             if (current() is null) throw new InvalidOperationException(Localizer.Get("等待首份硬件数据…"));
-                            await sender.StartAsync(target, proposed.GpuId, proposed.DiskId);
+                            if (!sendGate.Wait(0)) throw new InvalidOperationException("Installing a desktop update.");
+                            try { await sender.StartAsync(target, proposed.GpuId, proposed.DiskId); }
+                            finally { sendGate.Release(); }
                             settings = proposed; settings.Save(); result = new { running = sender.IsRunning }; break;
                         }
                         case "stop": await sender.StopAsync(); result = new { running = false }; break;

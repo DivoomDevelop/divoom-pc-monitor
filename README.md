@@ -4,7 +4,13 @@
 
 Windows 10/11 x64、macOS 14+ 桌面工具，v1.3.0 起使用 Tauri 2 统一界面和安装包，保留 C# 硬件采集与设备通信后台。本机监控独立运行，不需要先连接设备或访问云端。
 
-当前应用版本 v1.3.3。macOS 分别提供 Apple 芯片与 Intel 芯片测试版，使用、温度支持范围及签名说明见 [macos/README.md](macos/README.md)。Tauri 构建说明见 [docs/TAURI.md](docs/TAURI.md)。
+当前应用版本 v1.4.0。macOS 分别提供 Apple 芯片与 Intel 芯片测试版，使用、温度支持范围及签名说明见 [macos/README.md](macos/README.md)。Tauri 构建说明见 [docs/TAURI.md](docs/TAURI.md)。
+
+## 自动更新
+
+桌面版启动 10 秒后检查本项目的 GitHub 最新正式版，之后每 6 小时检查一次。发现新版会自动下载并核对文件大小和 SHA-256。发送中会等待停止发送，再自动安装并重启。联网或校验失败时继续使用当前版本，30 分钟后重试。更新状态显示在右上角。
+
+Windows 安装版使用静默安装，免安装版在原目录替换程序和 `monitor`、`docs` 等随包文件。请将个人文件保存在这些目录之外。Mac 请先将应用移到有写入权限的位置。旧版需要先手动换到 v1.4.0 或更新版本。
 
 ## 下载即用
 
@@ -12,10 +18,10 @@ Windows 10/11 x64、macOS 14+ 桌面工具，v1.3.0 起使用 Tauri 2 统一界�
 
 | 系统 | 下载 | 使用 |
 | --- | --- | --- |
-| Windows 10/11 x64 | [Tauri 安装包 v1.3.3](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/download/v1.3.3/DivoomPCMonitor-win-x64-v1.3.3-setup.exe) | 安装后打开 DivoomPCMonitor |
-| Windows 10/11 x64 | [免安装 ZIP v1.3.3](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/download/v1.3.3/DivoomPCMonitor-win-x64-v1.3.3.zip) | 完整解压，运行 `DivoomPCMonitor/DivoomPCMonitor.exe` |
-| macOS 14+ Apple 芯片 | [Apple 芯片 DMG v1.3.3](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/download/v1.3.3/DivoomPCMonitor-mac-arm64-v1.3.3.dmg) | 打开 DMG，将 `.app` 拖到“应用程序” |
-| macOS 14+ Intel 芯片 | [Intel 芯片 DMG v1.3.3](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/download/v1.3.3/DivoomPCMonitor-mac-x64-v1.3.3.dmg) | 打开 DMG，将 `.app` 拖到“应用程序” |
+| Windows 10/11 x64 | [Tauri 安装包](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/latest) | 安装后打开 DivoomPCMonitor |
+| Windows 10/11 x64 | [免安装 ZIP](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/latest) | 完整解压，运行 `DivoomPCMonitor/DivoomPCMonitor.exe` |
+| macOS 14+ Apple 芯片 | [Apple 芯片 DMG](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/latest) | 打开 DMG，将 `.app` 拖到“应用程序” |
+| macOS 14+ Intel 芯片 | [Intel 芯片 DMG](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/latest) | 打开 DMG，将 `.app` 拖到“应用程序” |
 
 发布包自带 .NET 运行时。macOS 包尚未完成 Developer ID 签名、公证及 Mac 实机验收，可能被 Gatekeeper 阻止，详见 [Mac 使用说明](macos/README.md)。Release 同时提供 SHA-256 校验文件。
 
@@ -28,8 +34,8 @@ Windows 10/11 x64、macOS 14+ 桌面工具，v1.3.0 起使用 Tauri 2 统一界�
 - 主面板显示 CPU/GPU 型号、使用率、温度、内存占用、物理磁盘活动率和温度、本地卷容量占用。
 - 默认选择独立显卡和系统盘；可在“发送显卡/硬盘”选择数据来源。
 - 点击“刷新设备”读取设备列表并自动填写 Hardware 型号，或手动填写设备 IPv4 地址及 Hardware。90、92、400 使用 80 端口，其它型号使用 9000 端口；界面显示当前接口并保存型号设置。
-- 只有 Hardware 为 400、402 时显示 TimeGate 五屏、LCD 1–5 和独立模式选项；其它型号隐藏并收起该区域。联网设备列表可自动读取模式，手动 IP 可完全离线设置。
-- 点击“开始发送”时，90/92/96/400/402 切换到表盘 625，530 切换到表盘 3191，其它型号不发送切换表盘命令；随后每两秒发送 PC 数据。停止发送不停止本机监控。
+- 只有 Hardware 为 400、402、403 时显示 TimeGate 五屏、LCD 1–5 和独立模式选项；其它型号隐藏并收起该区域。联网设备列表可自动读取模式，手动 IP 可完全离线设置。
+- 点击“开始发送”时，90/92/96/97/400/402/403 切换到表盘 625，510/511/512 切换到表盘 1631，530 切换到表盘 3191，其它型号不发送切换表盘命令；随后每两秒发送 PC 数据。停止发送不停止本机监控。
 - 关闭窗口隐藏到托盘，双击托盘恢复。彻底退出请使用托盘菜单“退出”。默认不启用开机启动，不自动恢复发送。
 - 首次启动跟随系统语言，不匹配时使用英语；中文区分简体/繁体。采集设置提供“跟随系统”及 19 种语言，Tauri 界面保存后即时生效：英语、简体中文、繁体中文、日语、德语、泰语、俄语、韩语、越南语、法语、土耳其语、西班牙语、葡萄牙语、印尼语、意大利语、乌克兰语、瑞典语、丹麦语、波兰语。产品界面/状态使用语言资源；硬件型号、命令标识、系统/设备原始错误及诊断内容保留原文。
 - 连接区提供可选 `LocalToken`。获取路径：**Divoom APP → Wi-Fi 设备列表 → 对应设备“设置” → 本地令牌**。填写非负整数，随表盘切换与 PC 数据请求作为 JSON 数字发送；留空不发该字段。界面遮挡显示，仅本次运行内保存，修改 IP 时清空，不写入设置或诊断明细。设备错误中的 `DeviceToken is err` 表示需要检查此令牌，实际请求字段仍是 `LocalToken`。
@@ -65,9 +71,11 @@ smartctl 以独立子进程读取 JSON，不安装服务、不运行安装器、
 
 HTTP 请求先缓冲为 UTF-8 JSON，明确设置 Content-Length；避免设备 HTTP 服务不支持分块请求时收不到 Command。桌面与诊断模式均使用相同发送格式。
 
-表盘切换按 Hardware 白名单执行：90/92/96/400/402 → 625，TimesFrame 510/511/512 → 1631，530 → 3191，其它型号跳过。连接失败重试也遵守该规则。此规则独立于端口规则，96/402/510/511/512 仍使用 9000 接口。
+表盘切换按 Hardware 白名单执行：90/92/96/97/400/402/403 → 625，TimesFrame 510/511/512 → 1631，530 → 3191，其它型号跳过。连接失败重试也遵守该规则。此规则独立于端口规则，96/97/402/403/510/511/512 仍使用 9000 接口。
 
-端口与数据格式独立选择：**400/402/510/511/512 使用 `ScreenList/LcdId` 格式，402/510/511/512 的地址仍为 9000**，不能把 530 的格式用于所有 9000 设备。连接 TimesFrame 时先自动切换到 PC 监控表盘 1631，再发送六项指标；五屏选项仍仅在 400/402 显示。
+**PIXOO64 二代（Hardware 96）和三代（Hardware 97）** 均使用 `http://设备IP:9000/divoom_api`。开始发送时先选择表盘 625，再发送 `ScreenList[0]`，其中 `LcdId` 为 0，`DispData` 包含六个字符串。手填 IP 时按代次填写 Hardware 96 或 97，DeviceId 可留空。
+
+端口与数据格式独立选择：**400/402/403/510/511/512 使用 `ScreenList/LcdId` 格式，402/403/510/511/512 的地址仍为 9000**，不能把 530 的格式用于所有 9000 设备。连接 TimesFrame 时先自动切换到 PC 监控表盘 1631，再发送六项指标；五屏选项仍仅在 400/402/403 显示。
 
 530 等 API 数据格式使用 `DeviceId`、`AppName` 和包含 `AppTitle/AppData` 的 `DispData` 数组。PC 数据默认不带 `ClockId`；白名单型号遇到旧固件参数格式错误时，使用对应表盘 ID 兼容重试（530 使用 3191），成功后在本次运行中记住该设备要求。其它型号不增加 ClockId 兼容重试。该格式需要有效 DeviceId：选择设备列表会自动填写，也可手动填写。更换 IP 时会清除旧 DeviceId 和 LocalToken。
 

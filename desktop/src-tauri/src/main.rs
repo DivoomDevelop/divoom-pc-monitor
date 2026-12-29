@@ -19,7 +19,11 @@ impl Service {
         } else { app.path().resource_dir()?.join("monitor") };
         let executable = folder.join(if cfg!(target_os = "windows") { "Divoom.HardwareMonitor.exe" } else { "Divoom.MacMonitor" });
         let mut command = Command::new(executable);
-        command.arg("--bridge").current_dir(&folder).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        command.arg("--bridge");
+        if !cfg!(debug_assertions) {
+            command.arg(app.package_info().version.to_string()).arg(std::process::id().to_string());
+        }
+        command.current_dir(&folder).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
         #[cfg(windows)] { use std::os::windows::process::CommandExt; command.creation_flags(0x08000000); }
         let mut child = command.spawn()?;
         let input = child.stdin.take();
@@ -33,6 +37,8 @@ impl Service {
                 if let Ok(message) = serde_json::from_str::<Value>(&line) {
                     if let Some(id) = message["id"].as_u64() {
                         if let Some(reply) = reader_service.pending.lock().unwrap().remove(&id) { let _ = reply.send(message); }
+                    } else if message["type"] == "update-exit" {
+                        handle.exit(0);
                     } else if message["type"].is_string() { let _ = handle.emit("monitor", message); }
                 }
             }

@@ -18,11 +18,11 @@ v1.3.0 起使用 Tauri 2 界面和 DMG 安装包，分别提供 Apple 芯片与 
 
 ## 设备连接
 
-Windows/Mac 直接编译同一份 `Transport.cs`，端口和数据格式分别选择：90/92/400 → `IP:80/post`；其它型号 → `IP:9000/divoom_api`。400/402 使用 `ScreenList/LcdId` 六项字符串，402 同样使用 9000；530 等 API 型号使用 `DeviceId/AppName/DispData`。两种协议发送的指标顺序与 Windows 版相同。
+Windows/Mac 直接编译同一份 `Transport.cs`，端口和数据格式分别选择：90/92/400 → `IP:80/post`；其它型号 → `IP:9000/divoom_api`。PIXOO64 二代（96）、三代（97）与 400/402/403 使用 `ScreenList/LcdId` 六项字符串，96、97、402 和 403 均使用 9000；530 等 API 型号使用 `DeviceId/AppName/DispData`。两种协议发送的指标顺序与 Windows 版相同。
 
-90/92/96/400/402 选择表盘 625，530 选择 3191，其它型号不切换表盘。默认 PC 数据不带 ClockId；API 固件明确要求时用对应表盘 ID 重试。
+90/92/96/97/400/402/403 选择表盘 625，510/511/512 选择 1631，530 选择 3191，其它型号不切换表盘。默认 PC 数据不带 ClockId；API 固件明确要求时用对应表盘 ID 重试。
 
-只有 Hardware 为 400、402 时显示 LCD 选择和独立模式选项；其它型号隐藏该区域。
+只有 Hardware 为 400、402、403 时显示 LCD 选择和独立模式选项；其它型号隐藏该区域。
 
 `LocalToken` 可留空。需要时打开 **Divoom APP → Wi-Fi 设备列表 → 对应设备“设置” → 本地令牌**，将数值填入连接区。作为 JSON 数字 `LocalToken` 随表盘切换和数据请求发送，不使用 `DeviceToken` 字段。仅在本次运行内保留，修改 IP 后清空，不写入设置或诊断报告。
 

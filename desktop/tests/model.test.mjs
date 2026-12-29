@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {updateLabel} from '../src/updates.js';
 import assert from 'node:assert/strict';
 import {translator,languageCodes,LAN_NOTICE,SERVICE_ERROR,metric,timeGate,endpoint,selectedGpu,selectedDisk} from '../src/model.js';
 test('same-LAN notice and service failure have all 19 translations',()=>{
@@ -9,9 +10,19 @@ test('same-LAN notice and service failure have all 19 translations',()=>{
   }
   assert.equal(translator('unknown')(LAN_NOTICE),translator('en')(LAN_NOTICE));
 });
+test('update events render localized automatic progress without a download button',()=>{
+  for(const code of languageCodes()){
+    for(const state of ['checking','downloading','ready','installing','failed']){
+      const label=updateLabel(code,{state,version:'1.4.1'});
+      assert.ok(label.endsWith(' v1.4.1'));
+      if(code!=='en')assert.notEqual(label,updateLabel('en',{state,version:'1.4.1'}));
+    }
+    assert.equal(updateLabel(code,{state:'current'}),'');
+  }
+});
 test('TimeGate visibility and endpoint rules remain independent',()=>{
-  for(const hardware of [0,90,92,96,400,402,510,511,512,530,999]){
-    assert.equal(timeGate(hardware),hardware===400||hardware===402);
+  for(const hardware of [0,90,92,96,97,400,402,403,510,511,512,530,999]){
+    assert.equal(timeGate(hardware),hardware===400||hardware===402||hardware===403);
     assert.equal(endpoint('192.168.1.100',hardware),[90,92,400].includes(hardware)?'http://192.168.1.100:80/post':'http://192.168.1.100:9000/divoom_api');
   }
 });

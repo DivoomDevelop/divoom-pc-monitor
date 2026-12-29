@@ -59,7 +59,7 @@ public sealed class MainForm : Form
         menu.Items.Add("退出", null, (_, _) => { _exit = true; Close(); });
         _tray = new NotifyIcon { Icon = SystemIcons.Application, Text = "Divoom PC 硬件监控", Visible = true, ContextMenuStrip = menu };
         _tray.DoubleClick += (_, _) => RestoreWindow();
-        _ip.Text = _settings.DeviceIp; _timeGate.Checked = _settings.DeviceHardware is 400 or 402; _independent.Checked = _settings.LcdIndependence == 1;
+        _ip.Text = _settings.DeviceIp; _timeGate.Checked = DeviceTarget.IsTimeGate(_settings.DeviceHardware); _independent.Checked = _settings.LcdIndependence == 1;
         _hardware.Value = Math.Max(0, _settings.DeviceHardware);
         _deviceId.Value = Math.Max(0, _settings.DeviceId);
         _ip.TextChanged += (_, _) => { _deviceId.Value = 0; _localToken.Clear(); };
@@ -68,12 +68,12 @@ public sealed class MainForm : Form
             var uri = new DeviceTarget("127.0.0.1", 0, 0, 0, (int)_hardware.Value).PostUri;
             _endpoint.Text = $"端口 {uri.Port} {uri.AbsolutePath}";
         }
-        _hardware.ValueChanged += (_, _) => { UpdateEndpoint(); _timeGate.Checked = (int)_hardware.Value is 400 or 402; };
+        _hardware.ValueChanged += (_, _) => { UpdateEndpoint(); _timeGate.Checked = DeviceTarget.IsTimeGate((int)_hardware.Value); };
         UpdateEndpoint();
         _lcd.Items.AddRange(new object[] { "LCD 1", "LCD 2", "LCD 3", "LCD 4", "LCD 5" }); _lcd.SelectedIndex = Math.Clamp(_settings.LcdIndex, 0, 4);
         _lcd.Enabled = _timeGate.Checked; _independent.Enabled = _timeGate.Checked;
         _smartctl.SelectedIndex = Math.Clamp((int)_settings.SmartctlMode, 0, 2); _smartctlPath.Text = _settings.SmartctlPath; _plugins.Checked = _settings.EnableExternalProviders;
-        _timeGate.CheckedChanged += (_, _) => { _lcd.Enabled = _timeGate.Checked; _independent.Enabled = _timeGate.Checked; if (_timeGate.Checked && (int)_hardware.Value is not (400 or 402)) _hardware.Value = 400; else if (!_timeGate.Checked) _lcd.SelectedIndex = 0; };
+        _timeGate.CheckedChanged += (_, _) => { _lcd.Enabled = _timeGate.Checked; _independent.Enabled = _timeGate.Checked; if (_timeGate.Checked && !DeviceTarget.IsTimeGate((int)_hardware.Value)) _hardware.Value = 400; else if (!_timeGate.Checked) _lcd.SelectedIndex = 0; };
         _gpu.SelectedIndexChanged += (_, _) => { if (!_filling) { SaveSelections(); if (_monitor.Current is { } s) Display(s); } };
         _disk.SelectedIndexChanged += (_, _) => { if (!_filling) { SaveSelections(); if (_monitor.Current is { } s) Display(s); } };
         _discover.Click += async (_, _) => await Discover();
@@ -186,7 +186,7 @@ public sealed class MainForm : Form
         connectionRows.Controls.Add(lcdMode, 0, 8);
         void UpdateTimeGateLayout()
         {
-            bool visible = (int)_hardware.Value is 400 or 402;
+            bool visible = DeviceTarget.IsTimeGate((int)_hardware.Value);
             float scale = connectionRows.RowStyles[0].Height / 40f;
             timeGateMode.Visible = lcdMode.Visible = visible;
             connectionRows.RowStyles[7].Height = visible ? 32 * scale : 0;
@@ -342,7 +342,7 @@ public sealed class MainForm : Form
         _ip.Text = device.DevicePrivateIP; _settings.DeviceId = device.DeviceId;
         _deviceId.Value = Math.Max(0, device.DeviceId);
         _hardware.Value = Math.Max(0, device.Hardware);
-        _timeGate.Checked = device.Hardware is 400 or 402;
+        _timeGate.Checked = DeviceTarget.IsTimeGate(device.Hardware);
         if (!_timeGate.Checked) return;
         try
         {

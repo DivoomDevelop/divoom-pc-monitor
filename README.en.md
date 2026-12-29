@@ -4,7 +4,13 @@
 
 A Windows 10/11 x64 and macOS 14+ desktop hardware monitor. Version 1.3.0 uses Tauri 2 for the shared interface and installers, with the existing C# sensor and device-transport backend. Local monitoring works independently of device connections and cloud access.
 
-Current application: **v1.3.3**. Separate Apple Silicon and Intel Mac beta packages share the device transport. See the [Mac guide](macos/README.en.md) and [Tauri build guide](docs/TAURI.md).
+Current application version is **v1.4.0**. Separate Apple Silicon and Intel Mac beta packages share the device transport. See the [Mac guide](macos/README.en.md) and [Tauri build guide](docs/TAURI.md).
+
+## Automatic updates
+
+The desktop app checks this project’s latest stable GitHub release 10 seconds after launch and every six hours. It downloads the matching package and verifies its size and SHA-256 digest. While sending, the app waits until sending stops before installing and restarting automatically. Network and verification errors leave the current version running and trigger a retry after 30 minutes. Progress appears beside the version number.
+
+Windows installed copies use silent setup. Portable copies replace the program, `monitor`, `docs` and other bundled files in place. Keep personal files outside those directories. On Mac, move the app to a writable location first. Older versions require a one-time manual upgrade to v1.4.0 or later.
 
 ## Download and run
 
@@ -12,10 +18,10 @@ Download a ready-to-run package from [GitHub Releases](https://github.com/Divoom
 
 | Platform | Download | Start |
 | --- | --- | --- |
-| Windows 10/11 x64 | [Tauri installer v1.3.3](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/download/v1.3.3/DivoomPCMonitor-win-x64-v1.3.3-setup.exe) | Install and open DivoomPCMonitor |
-| Windows 10/11 x64 | [Portable ZIP v1.3.3](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/download/v1.3.3/DivoomPCMonitor-win-x64-v1.3.3.zip) | Extract everything and run `DivoomPCMonitor/DivoomPCMonitor.exe` |
-| macOS 14+ Apple Silicon | [ARM64 DMG v1.3.3](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/download/v1.3.3/DivoomPCMonitor-mac-arm64-v1.3.3.dmg) | Open the DMG and drag the `.app` into Applications |
-| macOS 14+ Intel | [Intel DMG v1.3.3](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/download/v1.3.3/DivoomPCMonitor-mac-x64-v1.3.3.dmg) | Open the DMG and drag the `.app` into Applications |
+| Windows 10/11 x64 | [Tauri installer](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/latest) | Install and open DivoomPCMonitor |
+| Windows 10/11 x64 | [Portable ZIP](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/latest) | Extract everything and run `DivoomPCMonitor/DivoomPCMonitor.exe` |
+| macOS 14+ Apple Silicon | [ARM64 DMG](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/latest) | Open the DMG and drag the `.app` into Applications |
+| macOS 14+ Intel | [Intel DMG](https://github.com/DivoomDevelop/divoom-pc-monitor/releases/latest) | Open the DMG and drag the `.app` into Applications |
 
 Packages include the .NET runtime. Keep the complete application directory. Each release includes SHA-256 checksums. Mac packages have not completed Developer ID signing, notarization, or testing on physical Macs; Gatekeeper may block them. See the Mac guide.
 
@@ -26,8 +32,8 @@ Packages include the .NET runtime. Keep the complete application directory. Each
 - The dashboard shows CPU/GPU models, utilization and temperature, memory usage, physical disk activity and temperature, and volume capacity usage.
 - The default sources are the discrete GPU and system disk. Change them using **GPU to send** and **Disk to send**.
 - **Refresh devices** retrieves the device list and fills in Hardware. Alternatively, enter the device IPv4 address and Hardware manually. Models 90, 92 and 400 use port 80; all others use port 9000. The selected endpoint is displayed and Hardware is saved.
-- TimeGate five-screen controls, LCD 1–5 and independent mode appear only for Hardware 400 or 402. They are hidden and their rows collapse for other models. Device selection can read the LCD mode; manual IP settings also work offline.
-- **Start sending** selects clock 625 for models 90/92/96/400/402, or clock 3191 for 530. Other models skip clock selection. PC data is then sent every two seconds. Stopping transmission keeps local monitoring running.
+- TimeGate five-screen controls, LCD 1–5 and independent mode appear only for Hardware 400, 402 or 403. They are hidden and their rows collapse for other models. Device selection can read the LCD mode; manual IP settings also work offline.
+- **Start sending** selects clock 625 for models 90/92/96/97/400/402/403, clock 1631 for 510/511/512, or clock 3191 for 530. Other models skip clock selection. PC data is then sent every two seconds. Stopping transmission keeps local monitoring running.
 - Closing the window hides it to the tray. Double-click the tray icon to restore it, or choose **Exit** to quit. Startup launch is disabled by default; sending does not resume automatically.
 - The first launch follows the system language, with English as the fallback. Simplified and Traditional Chinese are distinguished. Collection Settings supports system language or 19 languages: English, Simplified Chinese, Traditional Chinese, Japanese, German, Thai, Russian, Korean, Vietnamese, French, Turkish, Spanish, Portuguese, Indonesian, Italian, Ukrainian, Swedish, Danish and Polish. Language changes apply immediately after saving in the Tauri interface. Hardware names, protocol identifiers, original system/device errors and diagnostic details retain their original text.
 - `LocalToken` is optional. Find it in **Divoom APP → Wi-Fi device list → Settings for the selected device → Local token**. Enter a nonnegative integer; it is sent as a JSON number in clock and data requests. Leaving it empty omits the field. Input is masked, kept only for the current session, cleared when the IP changes, and excluded from settings and request diagnostics. An error saying `DeviceToken is err` refers to token authentication; the actual request field is still `LocalToken`.
@@ -63,9 +69,11 @@ Port 80 may be omitted when a URL is displayed. Hardware 0/unknown follows the s
 
 Requests buffer UTF-8 JSON and explicitly set Content-Length to support firmware that cannot read chunked requests. Desktop and diagnostic sending use the same transport.
 
-The clock whitelist is independent of the port rule: 90/92/96/400/402 → 625; TimesFrame 510/511/512 → 1631; 530 → 3191; other models skip selection. Retries respect this whitelist. Models 96, 402 and 510/511/512 still use port 9000.
+The clock whitelist is independent of the port rule: 90/92/96/97/400/402/403 → 625; TimesFrame 510/511/512 → 1631; 530 → 3191; other models skip selection. Retries respect this whitelist. Models 96, 97, 402, 403 and 510/511/512 still use port 9000.
 
-Data format is also independent of the port: **400/402/510/511/512 use ScreenList/LcdId, while 402/510/511/512 use port 9000**. Do not use the 530 format for every port-9000 device. TimesFrame automatically selects PC monitoring face 1631 before sending the six metrics. Five-screen controls remain exclusive to 400/402.
+**PIXOO64 Gen 2 (Hardware 96) and Gen 3 (Hardware 97)** use `/divoom_api` on port 9000. The monitor selects clock 625 and sends six strings in `ScreenList[0].DispData` with `LcdId` set to 0. For manual setup, enter the IP and the matching Hardware number (96 or 97). DeviceId is optional.
+
+Data format is also independent of the port: **400/402/403/510/511/512 use ScreenList/LcdId, while 402/403/510/511/512 use port 9000**. Do not use the 530 format for every port-9000 device. TimesFrame automatically selects PC monitoring face 1631 before sending the six metrics. Five-screen controls remain exclusive to 400/402/403.
 
 The API format used by 530 and similar models includes `DeviceId`, `AppName` and a `DispData` array with `AppTitle/AppData`. PC requests omit `ClockId` by default. When older firmware explicitly reports a parameter-format error, a mapped model retries with its own clock ID (3191 for 530); success is remembered for that device during the session. Unmapped models do not add this retry. The API format needs a valid DeviceId, filled by device selection or entered manually. Changing IP clears DeviceId and LocalToken.
 

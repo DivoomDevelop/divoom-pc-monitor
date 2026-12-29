@@ -179,7 +179,7 @@ public sealed class MainWindow : Window
     {
         if (_devices.SelectedItem is not DeviceInfo device) return;
         _filling = true; _ip.Text = device.DevicePrivateIP; _hardware.Value = device.Hardware; _deviceId.Value = device.DeviceId; _filling = false; UpdateEndpoint();
-        if (device.Hardware is not (400 or 402)) return;
+        if (!DeviceTarget.IsTimeGate(device.Hardware)) return;
         try { int mode = await _transport.ReadIndependenceAsync(device.DeviceId, _lifetime.Token); if (_devices.SelectedItem is DeviceInfo current && current.DeviceId == device.DeviceId && !_sender.IsRunning) _independent.IsChecked = mode == 1; }
         catch (Exception e) { _status.Text = "LCD 模式未读到，可手动设置: " + e.Message; }
     }
@@ -206,7 +206,7 @@ public sealed class MainWindow : Window
     }
     private void UpdateEndpoint()
     {
-        _lcd.IsVisible = _independent.IsVisible = (int)(_hardware.Value ?? 0) is 400 or 402;
+        _lcd.IsVisible = _independent.IsVisible = DeviceTarget.IsTimeGate((int)(_hardware.Value ?? 0));
         try { var target = new DeviceTarget(_ip.Text ?? "", (int)(_deviceId.Value ?? 0), Math.Max(0, _lcd.SelectedIndex), _independent.IsChecked == true ? 1 : 0, (int)(_hardware.Value ?? 0)); _endpoint.Text = target.PostUri.ToString(); }
         catch (ArgumentException) { _endpoint.Text = Localizer.Get("请输入有效的设备 IPv4 地址。"); }
     }
