@@ -4,7 +4,7 @@
 
 Windows 10/11 x64、macOS 14+ 桌面工具，v1.3.0 起使用 Tauri 2 统一界面和安装包，保留 C# 硬件采集与设备通信后台。本机监控独立运行，不需要先连接设备或访问云端。
 
-当前应用版本 v1.4.0。macOS 分别提供 Apple 芯片与 Intel 芯片测试版，使用、温度支持范围及签名说明见 [macos/README.md](macos/README.md)。Tauri 构建说明见 [docs/TAURI.md](docs/TAURI.md)。
+当前应用版本 v1.4.1。macOS 分别提供 Apple 芯片与 Intel 芯片测试版，使用、温度支持范围及签名说明见 [macos/README.md](macos/README.md)。Tauri 构建说明见 [docs/TAURI.md](docs/TAURI.md)。
 
 ## 自动更新
 
@@ -77,7 +77,7 @@ HTTP 请求先缓冲为 UTF-8 JSON，明确设置 Content-Length；避免设备 
 
 端口与数据格式独立选择：**400/402/403/510/511/512 使用 `ScreenList/LcdId` 格式，402/403/510/511/512 的地址仍为 9000**，不能把 530 的格式用于所有 9000 设备。连接 TimesFrame 时先自动切换到 PC 监控表盘 1631，再发送六项指标；五屏选项仍仅在 400/402/403 显示。
 
-530 等 API 数据格式使用 `DeviceId`、`AppName` 和包含 `AppTitle/AppData` 的 `DispData` 数组。PC 数据默认不带 `ClockId`；白名单型号遇到旧固件参数格式错误时，使用对应表盘 ID 兼容重试（530 使用 3191），成功后在本次运行中记住该设备要求。其它型号不增加 ClockId 兼容重试。该格式需要有效 DeviceId：选择设备列表会自动填写，也可手动填写。更换 IP 时会清除旧 DeviceId 和 LocalToken。
+AstroToo（Hardware 530）在每条 `Device/UpdatePCParaInfo` 请求中发送 `DeviceId`、`ClockId: 3191`、`AppName` 和包含 `AppTitle/AppData` 的 `DispData` 数组。部分固件收到缺少表盘 ID 的请求会返回成功，但不会刷新 PC 表盘。选择设备后自动填写 DeviceId，手动连接时请填写设备实际 ID。更换 IP 时会清除旧 DeviceId 和 LocalToken。
 
 80 接口保留原有 `ScreenList[0].LcdId`（0–4）及六项字符串。两类接口的数据顺序一致：CPU 使用率、GPU 使用率、CPU 温度、GPU 温度、内存占用率、硬盘温度。使用率带 `%`，温度带 `C`，不可用为 `--`。新增容量/磁盘活动率不写入旧协议。
 

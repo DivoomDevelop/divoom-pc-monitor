@@ -24,7 +24,7 @@ The device card always shows the same-local-network requirement. See the [Tauri 
 
 Windows and Mac compile the same `Transport.cs`. Models 90/92/400 use `IP:80/post`; other models use `IP:9000/divoom_api`. PIXOO64 Gen 2 (96), Gen 3 (97) and models 400/402/403 use six-string ScreenList/LcdId payloads, with 96, 97, 402 and 403 on port 9000. Models such as 530 use DeviceId/AppName/DispData. Metric ordering matches Windows.
 
-Models 90/92/96/97/400/402/403 select clock 625, 510/511/512 select 1631, model 530 selects 3191, and other models skip clock selection. PC requests omit ClockId by default; firmware explicitly requiring it is retried with the mapped clock ID.
+Models 90/92/96/97/400/402/403 select clock 625, 510/511/512 select 1631, model 530 selects 3191, and other models skip clock selection. Every AstroToo (530) PC update includes ClockId 3191.
 
 LCD selection and independent mode appear only for Hardware 400, 402 or 403.
 

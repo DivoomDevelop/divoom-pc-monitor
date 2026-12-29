@@ -21,13 +21,15 @@ v1.3.0 起，默认发布由 Tauri 2 构建 Windows NSIS 安装包、Windows 免
 
 本机已有 ADLX 桥时可传 `-SkipNative`。只验证程序、不生成安装包时传 `-NoBundle`；`-DebugBuild` 构建调试程序；`-SkipBackendBuild` 仅供已有匹配版本后台时使用。`-UseLld` 是 Windows 可选链接器选择，不更改系统安全策略。
 
-默认发布包整理在 `dist/tauri-v1.4.0/`。Windows ZIP 入口是 `DivoomPCMonitor.exe`，`monitor/Divoom.HardwareMonitor.exe` 是后台。Mac DMG 入口是 `DivoomPCMonitor.app`，后台位于 `Contents/Resources/monitor/Divoom.MacMonitor`。命令行 `--probe` / `--send-test` 仍由后台程序提供。
+默认发布包整理在 `dist/tauri-v1.4.1/`。Windows ZIP 入口是 `DivoomPCMonitor.exe`，`monitor/Divoom.HardwareMonitor.exe` 是后台。Mac DMG 入口是 `DivoomPCMonitor.app`，后台位于 `Contents/Resources/monitor/Divoom.MacMonitor`。命令行 `--probe` / `--send-test` 仍由后台程序提供。
 
 开发热重载：先准备 `desktop/backend/`，然后在 `desktop/` 执行 `npm run tauri -- dev --no-default-features`。单独执行 `npm run dev` 只提供前端开发服务器，无法连接真实采集后台。
 
 检查：`npm test`（在 desktop 目录，包含真实后台进程测试，需先准备 backend）；`npm run build`；C# 原有 Windows/Mac 回归；Rust/Tauri 编译。本地默认测试不会连接设备或修改现有设置。仅一次性 CI runner 设置 `DIVOOM_CI_SENDING_TESTS=1`，额外向本机回环模拟设备发送并保存临时目标设置；不要在用户环境启用该选项。
 
-发布流程 `.github/workflows/tauri-release.yml` 分别在 Windows、Apple Silicon Mac 和 Intel Mac 运行构建和检查，收集四个软件包和 SHA-256 校验文件后统一公开 Release。推送版本标签或手动传入已存在的标签启动。标签须与 Tauri 版本一致，并先提供 `docs/releases/v版本.md` 的中英文说明。仅发布步骤失败时，可手动填写 `build_run_id` 复用已完成且三个平台构建均成功的产物；流程会校验来源，并要求已有标签与产物对应的源码提交一致，不修改标签。旧原生打包流程改为仅手动运行。
+Apple 芯片构建默认用 Intel Mac 交叉编译，分别指定 `osx-arm64` 和 `aarch64-apple-darwin`。可执行测试在 Intel 上运行，另用 `lipo` 和 `codesign` 校验 ARM64 应用、后台与运行时。将仓库变量 `MAC_ARM64_RUNNER` 设为 `macos-15` 可恢复 Apple 芯片原生测试。
+
+发布流程 `.github/workflows/tauri-release.yml` 为 Windows、Apple 芯片 Mac 和 Intel Mac 构建并检查安装包，收集四个软件包和 SHA-256 校验文件后统一公开 Release。推送版本标签或手动传入已存在的标签启动。标签须与 Tauri 版本一致，并先提供 `docs/releases/v版本.md` 的中英文说明。仅发布步骤失败时，可手动填写 `build_run_id` 复用已完成且三个平台构建均成功的产物；流程会校验来源，并要求已有标签与产物对应的源码提交一致，不修改标签。旧原生打包流程改为仅手动运行。
 
 安装包附带中英文说明、.NET/第三方依赖许可证、Rust 依赖清单及可用许可证。Windows 后台仍内置 smartmontools 可执行文件、数据库、GPL 许可证及匹配源码。Mac 后台不内置 smartctl。
 
@@ -45,11 +47,13 @@ A persistent pale-blue notice under the LAN devices heading states: **Only devic
 
 Install Node.js 24, Rust stable and .NET 10 SDK. Windows also needs Visual Studio C++ x64 tools and WebView2; Mac needs Xcode Command Line Tools. Run the two PowerShell commands above from the repository root. `-SkipNative` reuses an existing ADLX bridge; `-NoBundle` builds without installers; `-DebugBuild` selects debug output. Use `-SkipBackendBuild` only when a matching backend is already prepared. `-UseLld` optionally selects the Windows Rust LLD linker.
 
-Packages are staged in `dist/tauri-v1.4.0/`. Run `DivoomPCMonitor.exe` from the portable ZIP. The Windows backend is `monitor/Divoom.HardwareMonitor.exe`; the Mac backend is `DivoomPCMonitor.app/Contents/Resources/monitor/Divoom.MacMonitor`. Existing command-line probes and sending tests are provided by these backend executables.
+Packages are staged in `dist/tauri-v1.4.1/`. Run `DivoomPCMonitor.exe` from the portable ZIP. The Windows backend is `monitor/Divoom.HardwareMonitor.exe`; the Mac backend is `DivoomPCMonitor.app/Contents/Resources/monitor/Divoom.MacMonitor`. Existing command-line probes and sending tests are provided by these backend executables.
 
 For hot reload, prepare `desktop/backend/` and run `npm run tauri -- dev --no-default-features` in desktop. A standalone Vite server has no hardware connection. Default local tests include a real child-process bridge check without device traffic or settings writes. Disposable CI runners additionally set `DIVOOM_CI_SENDING_TESTS=1` to send to a loopback mock device and save its temporary target settings; do not enable this option in a user's environment. Existing C# regressions and native Tauri builds remain part of validation.
 
-The release workflow builds on native Windows, Apple Silicon and Intel Mac runners, verifies uploaded sizes and SHA-256 digests, and publishes all platforms together. Trigger it with a version tag or manually select an existing tag. Add bilingual notes at `docs/releases/vVERSION.md` before releasing. If only publication fails, the optional `build_run_id` input reuses a completed run after verifying all three native builds succeeded and the existing tag matches the source commit that produced those packages. It does not modify tags. Chinese and English guides, runtime and third-party licenses, Rust dependency notices and the Windows smartmontools matching source are bundled.
+The Apple Silicon job defaults to an Intel Mac with the `osx-arm64` and `aarch64-apple-darwin` targets. Executable tests run on Intel. The job verifies the ARM64 binaries and signatures using `lipo` and `codesign`. Set the repository variable `MAC_ARM64_RUNNER` to `macos-15` for native Apple Silicon tests.
+
+The release workflow builds packages for Windows, Apple Silicon and Intel Mac, verifies uploaded sizes and SHA-256 digests, and publishes all platforms together. Trigger it with a version tag or manually select an existing tag. Add bilingual notes at `docs/releases/vVERSION.md` before releasing. If only publication fails, the optional `build_run_id` input reuses a completed run after verifying all three builds succeeded and the existing tag matches the source commit that produced those packages. It does not modify tags. Chinese and English guides, runtime and third-party licenses, Rust dependency notices and the Windows smartmontools matching source are bundled.
 
 Mac packages use ad-hoc signing and still require Developer ID signing, notarization and physical-Mac acceptance for formal distribution. CI success does not validate every sensor, actual installation or sleep/wake behavior.
 

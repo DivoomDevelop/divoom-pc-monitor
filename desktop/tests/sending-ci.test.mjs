@@ -28,7 +28,7 @@ test('CI loopback device: 530, PIXOO64 Gen 2/3, TimeGate and TimesFrame formats,
   assert.equal((await request('stop')).ok,true);
   const clock=messages.find(m=>m.body.Command==='Channel/SetClockSelectId'),data=messages.find(m=>m.body.Command==='Device/UpdatePCParaInfo');
   assert.ok(clock);assert.equal(clock.body.ClockId,3191);assert.ok(data);assert.equal(data.body.DispData.length,6);
-  assert.equal(data.body.DeviceId,42);assert.equal('ClockId' in data.body,false);
+  assert.equal(data.body.DeviceId,42);assert.equal(data.body.ClockId,3191);
   for(const message of [clock,data]){assert.equal(message.path,'/divoom_api');assert.equal(message.length,message.bytes);assert.equal(message.body.LocalToken,1234);assert.equal('DeviceToken' in message.body,false);}
   for(const [hardware,clockId] of [[96,625],[97,625],[402,625],[403,625],[510,1631],[511,1631],[512,1631]]){
     const fiveScreen=hardware===402||hardware===403;

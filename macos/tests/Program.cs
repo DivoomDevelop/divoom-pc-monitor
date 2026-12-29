@@ -56,6 +56,7 @@ foreach (var (hardware, clockId) in new[] { (90, 625), (92, 625), (96, 625), (97
     Check(handler.Uri == target.PostUri && handler.ContentLength == Encoding.UTF8.GetByteCount(handler.Bodies[^1]), "shared endpoint and non-chunked JSON " + hardware);
     using var json = JsonDocument.Parse(handler.Bodies[^1]);
     Check(target.UsesScreenList ? json.RootElement.GetProperty("ScreenList")[0].GetProperty("LcdId").GetInt32() == 4 : json.RootElement.GetProperty("DeviceId").GetInt32() == 42, "shared PC format " + hardware);
+    if (hardware == 530) Check(json.RootElement.GetProperty("ClockId").GetInt32() == 3191, "AstroToo refreshes PC face 3191 on the first update");
 }
 Check(DeviceProtocol.Format(snapshot.CpuLoad with { SampledAt = now.AddMinutes(-1) }, "%", now) == "--", "worker failure cannot transmit stale metrics");
 AppBuilder.Configure<PreviewApp>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();

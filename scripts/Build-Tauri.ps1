@@ -10,6 +10,7 @@ $taskCargo=Join-Path ([Environment]::GetFolderPath('UserProfile')) '.cargo/bin'
 if ($IsWindows -and (Test-Path -LiteralPath $taskCargo)) { $env:PATH=$taskCargo+[IO.Path]::PathSeparator+$env:PATH }
 if (!$env:RUSTUP_TOOLCHAIN) { $env:RUSTUP_TOOLCHAIN='stable' }
 function Assert-Tool([string]$taskAction) { if ($LASTEXITCODE -ne 0) { throw "$taskAction failed (exit $LASTEXITCODE)" } }
+$taskCrossArm=$IsMacOS -and $env:DIVOOM_BUILD_TARGET -eq 'mac-arm64' -and [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'Arm64'
 if (!$SkipBackendBuild) {
     if ($IsWindows) {
         & (Join-Path $taskRoot 'build.ps1') -SkipNative:$SkipNative
@@ -19,7 +20,14 @@ if (!$SkipBackendBuild) {
     } else {
         & $taskDotnet run --project macos/tests/Mac.Tests.csproj -c Release
         Assert-Tool 'Mac regression checks'
-        $taskRid=if ([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -eq 'Arm64') { 'osx-arm64' } else { 'osx-x64' }
+        if ($taskCrossArm) {
+            # Run the bridge suite on the host CPU. The shipped backend is built for ARM64 below.
+            rustup target add aarch64-apple-darwin
+            Assert-Tool 'ARM64 Rust toolchain'
+            & $taskDotnet publish macos/Divoom.MacMonitor.csproj -c Release -r osx-x64 --self-contained true -o 'dist/test-host'
+            Assert-Tool 'Native test backend'
+        }
+        $taskRid=if ($taskCrossArm -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -eq 'Arm64') { 'osx-arm64' } else { 'osx-x64' }
         & (Join-Path $taskRoot 'scripts/Package-Mac.ps1') -Runtime $taskRid -SkipTests
         Assert-Tool 'Mac backend build'
         $taskVersion=([xml](Get-Content macos/Divoom.MacMonitor.csproj -Raw)).Project.PropertyGroup.Version
@@ -37,7 +45,11 @@ Push-Location -LiteralPath $taskDesktop
 try {
     & $taskNpm ci --ignore-scripts
     Assert-Tool 'Frontend dependency restore'
-    & $taskNpm test
+    $taskTestBackend=$env:DIVOOM_BACKEND
+    try {
+        if ($taskCrossArm) { $env:DIVOOM_BACKEND=Join-Path $taskRoot 'dist/test-host/Divoom.MacMonitor' }
+        & $taskNpm test
+    } finally { $env:DIVOOM_BACKEND=$taskTestBackend }
     Assert-Tool 'Desktop regression checks'
     node scripts/collect-licenses.mjs
     Assert-Tool 'Tauri license collection'
@@ -49,7 +61,10 @@ try {
                 Assert-Tool 'Mac backend ad-hoc signing'
             }
         }
-        node --test tests/bridge.test.mjs
+        if ($taskCrossArm) {
+            & /usr/bin/lipo (Join-Path $taskBackend 'Divoom.MacMonitor') -verify_arch arm64
+            Assert-Tool 'ARM64 backend architecture'
+        } else { node --test tests/bridge.test.mjs }
         Assert-Tool 'Signed Mac backend smoke test'
     }
     if ($UseLld -and $IsWindows) {
@@ -63,13 +78,26 @@ try {
     }
     if (!$env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS='2' }
     $taskArguments=@('run','tauri','--','build')
+    if ($taskCrossArm) { $taskArguments+=@('--target','aarch64-apple-darwin') }
     if ($NoBundle) { $taskArguments+='--no-bundle' }
     else { $taskArguments+=@('--bundles',$(if ($IsWindows) { 'nsis' } else { 'app,dmg' })) }
     if ($DebugBuild) { $taskArguments+='--debug' }
     $taskArguments+=@('--','--locked')
     & $taskNpm @taskArguments
     Assert-Tool 'Tauri application build'
-    if (!$IsWindows -and !$NoBundle) {
+    if ($taskCrossArm -and !$NoBundle) {
+        $taskApp=Join-Path $taskDesktop 'src-tauri/target/aarch64-apple-darwin/release/bundle/macos/DivoomPCMonitor.app'
+        $taskMain=& /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' (Join-Path $taskApp 'Contents/Info.plist')
+        Assert-Tool 'Read ARM64 bundle executable'
+        foreach ($taskBinary in @("Contents/MacOS/$taskMain",'Contents/Resources/monitor/Divoom.MacMonitor','Contents/Resources/monitor/libcoreclr.dylib')) {
+            & /usr/bin/lipo (Join-Path $taskApp $taskBinary) -verify_arch arm64
+            Assert-Tool "ARM64 architecture $taskBinary"
+            & /usr/bin/codesign --verify (Join-Path $taskApp $taskBinary)
+            Assert-Tool "ARM64 signature $taskBinary"
+        }
+        & /usr/bin/codesign --verify --strict $taskApp
+        Assert-Tool 'ARM64 application signature'
+    } elseif (!$IsWindows -and !$NoBundle) {
         $taskPreviousBackend=$env:DIVOOM_BACKEND
         try {
             $env:DIVOOM_BACKEND=Join-Path $taskDesktop 'src-tauri/target/release/bundle/macos/DivoomPCMonitor.app/Contents/Resources/monitor/Divoom.MacMonitor'

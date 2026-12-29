@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -92,13 +91,8 @@ public interface IDeviceTransport : IDisposable
 
 public sealed class DivoomTransport : IDeviceTransport
 {
-    private sealed class DeviceResponseException(int code, string response) : HttpRequestException($"设备返回错误 {code}: {response}")
-    {
-        public bool NeedsClockCompatibility => code == 1 && response.Contains("Only accept JSON parameters", StringComparison.OrdinalIgnoreCase);
-    }
     private readonly HttpClient _local;
     private readonly HttpClient _cloud;
-    private readonly ConcurrentDictionary<string, byte> _clockCompatibility = new();
     public DivoomTransport(HttpMessageHandler? handler = null)
     {
         _local = handler is null ? new(new SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(2) }) : new(handler);
@@ -112,15 +106,9 @@ public sealed class DivoomTransport : IDeviceTransport
     public async Task SendAsync(DeviceTarget target, DevicePacket packet, CancellationToken token)
     {
         if (target.UsesScreenList) { await Post(target, packet, token); return; }
-        var apiPacket = DeviceProtocol.ToApiPacket(packet, target.DeviceId);
-        string key = target.PostUri + "|" + target.DeviceId;
-        if (target.PcClockId is { } cachedClock && _clockCompatibility.ContainsKey(key)) apiPacket = apiPacket with { ClockId = cachedClock };
-        try { await Post(target, apiPacket, token); }
-        catch (DeviceResponseException error) when (apiPacket.ClockId is null && target.PcClockId.HasValue && error.NeedsClockCompatibility)
-        {
-            await Post(target, apiPacket with { ClockId = target.PcClockId }, token);
-            _clockCompatibility[key] = 1;
-        }
+        // AstroToo can acknowledge a packet without refreshing its PC face when ClockId is absent.
+        var apiPacket = DeviceProtocol.ToApiPacket(packet, target.DeviceId) with { ClockId = target.PcClockId };
+        await Post(target, apiPacket, token);
     }
     private async Task Post<T>(DeviceTarget target, T packet, CancellationToken token)
     {
@@ -141,7 +129,7 @@ public sealed class DivoomTransport : IDeviceTransport
             if (json.RootElement.TryGetProperty(name, out var value))
             {
                 if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int code) && code != 0)
-                    throw new DeviceResponseException(code, DeviceSecrets.Redact(body));
+                    throw new HttpRequestException($"设备返回错误 {code}: {DeviceSecrets.Redact(body)}");
                 if (value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } error && error != "0")
                     throw new HttpRequestException($"设备返回错误（{target.PostUri}）: {DeviceSecrets.Redact(body)}；如需令牌，请在 APP 设备设置中查看本地令牌并填写 LocalToken。");
             }

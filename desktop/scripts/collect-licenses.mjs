@@ -1,7 +1,7 @@
 import fs from 'node:fs';import path from 'node:path';import {execFileSync} from 'node:child_process';
 const root=path.resolve(import.meta.dirname,'../..'),desktop=path.join(root,'desktop'),destination=path.join(desktop,'backend/licenses/tauri');
 fs.mkdirSync(destination,{recursive:true});
-const triple=process.platform==='win32'?'x86_64-pc-windows-msvc':process.arch==='arm64'?'aarch64-apple-darwin':'x86_64-apple-darwin';
+const triple=process.platform==='win32'?'x86_64-pc-windows-msvc':(process.arch==='arm64'||process.env.DIVOOM_BUILD_TARGET==='mac-arm64')?'aarch64-apple-darwin':'x86_64-apple-darwin';
 const metadata=JSON.parse(execFileSync('cargo',['metadata','--locked','--format-version','1','--filter-platform',triple],{cwd:path.join(desktop,'src-tauri'),maxBuffer:32*1024*1024,encoding:'utf8'}));
 const inventory=[];
 for(const pkg of metadata.packages.filter(p=>p.source)){

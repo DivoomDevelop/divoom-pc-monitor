@@ -147,7 +147,7 @@ foreach (var (hardware, clockId) in new[] { (90, (int?)625), (92, (int?)625), (9
         Check(payload.RootElement.GetProperty("ScreenList")[0].GetProperty("DispData")[0].GetString() == "11%", $"Hardware {hardware} preserves the legacy payload");
     else
     {
-        Check(payload.RootElement.GetProperty("DeviceId").GetInt32() == 42 && !payload.RootElement.TryGetProperty("ClockId", out _), $"Hardware {hardware} API payload carries DeviceId and omits ClockId");
+        Check(payload.RootElement.GetProperty("DeviceId").GetInt32() == 42 && (hardware == 530 ? payload.RootElement.GetProperty("ClockId").GetInt32() == 3191 : !payload.RootElement.TryGetProperty("ClockId", out _)), $"Hardware {hardware} API payload carries DeviceId and the expected clock");
         Check(payload.RootElement.GetProperty("DispData").EnumerateArray().Select(x => x.GetProperty("AppData").GetString()).SequenceEqual(packet.ScreenList[0].DispData), $"Hardware {hardware} API payload preserves all six values");
     }
 }
@@ -156,7 +156,7 @@ using (var transport = new DivoomTransport(compatibility))
 {
     await transport.SendAsync(new("127.0.0.1", 42, 0, 0, 530), packet, CancellationToken.None);
     await transport.SendAsync(new("127.0.0.1", 42, 0, 0, 530), packet, CancellationToken.None);
-    Check(compatibility.ClockIds.SequenceEqual(new int?[] { null, 3191, 3191 }), "Hardware 530 compatibility retries use 3191 and never 625");
+    Check(compatibility.ClockIds.SequenceEqual(new int?[] { 3191, 3191 }), "AstroToo supplies 3191 on every update without waiting for a device error");
 }
 var unmapped = new ClockCompatibilityHandler();
 foreach (int hardware in new[] { 400, 402, 403 })

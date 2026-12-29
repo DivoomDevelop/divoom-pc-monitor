@@ -4,7 +4,7 @@
 
 A Windows 10/11 x64 and macOS 14+ desktop hardware monitor. Version 1.3.0 uses Tauri 2 for the shared interface and installers, with the existing C# sensor and device-transport backend. Local monitoring works independently of device connections and cloud access.
 
-Current application version is **v1.4.0**. Separate Apple Silicon and Intel Mac beta packages share the device transport. See the [Mac guide](macos/README.en.md) and [Tauri build guide](docs/TAURI.md).
+Current application version is **v1.4.1**. Separate Apple Silicon and Intel Mac beta packages share the device transport. See the [Mac guide](macos/README.en.md) and [Tauri build guide](docs/TAURI.md).
 
 ## Automatic updates
 
@@ -75,7 +75,7 @@ The clock whitelist is independent of the port rule: 90/92/96/97/400/402/403 →
 
 Data format is also independent of the port: **400/402/403/510/511/512 use ScreenList/LcdId, while 402/403/510/511/512 use port 9000**. Do not use the 530 format for every port-9000 device. TimesFrame automatically selects PC monitoring face 1631 before sending the six metrics. Five-screen controls remain exclusive to 400/402/403.
 
-The API format used by 530 and similar models includes `DeviceId`, `AppName` and a `DispData` array with `AppTitle/AppData`. PC requests omit `ClockId` by default. When older firmware explicitly reports a parameter-format error, a mapped model retries with its own clock ID (3191 for 530); success is remembered for that device during the session. Unmapped models do not add this retry. The API format needs a valid DeviceId, filled by device selection or entered manually. Changing IP clears DeviceId and LocalToken.
+AstroToo (Hardware 530) sends `DeviceId`, `ClockId: 3191`, `AppName` and a `DispData` array of `AppTitle/AppData` pairs with every PC update. Some firmware accepts a packet without a clock ID but skips the display refresh. Select the device to fill in DeviceId or enter its actual ID manually. Changing IP clears DeviceId and LocalToken.
 
 The legacy format retains `ScreenList[0].LcdId` (0–4) and six strings. Both formats send: CPU utilization, GPU utilization, CPU temperature, GPU temperature, memory utilization and disk temperature. Percentages include `%`, temperatures include `C`, and unavailable values are `--`. Volume capacity and disk activity are not added to the legacy payload.
 

@@ -7,7 +7,7 @@ on:
         required: true
         type: string
       build_run_id:
-        description: Reuse a completed run with three successful native builds (optional)
+        description: Reuse a completed run with three successful builds (optional)
         required: false
         type: string
   push:
@@ -27,7 +27,7 @@ jobs:
         include:
           - os: windows-latest
             name: win-x64
-          - os: macos-15
+          - os: ${{ vars.MAC_ARM64_RUNNER || 'macos-15-intel' }}
             name: mac-arm64
           - os: macos-15-intel
             name: mac-x64
@@ -37,6 +37,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
       CARGO_BUILD_JOBS: 2
+      DIVOOM_BUILD_TARGET: ${{ matrix.name }}
       DIVOOM_CI_SENDING_TESTS: '1'
     defaults:
       run:
@@ -57,7 +58,7 @@ jobs:
           if ($env:RELEASE_TAG -ne "v$taskVersion") { throw 'Tag and Tauri version differ' }
           rustup toolchain install stable --profile minimal --no-self-update
           if ($LASTEXITCODE -ne 0) { throw 'Rust install failed' }
-      - name: Build native backend, test and bundle with Tauri
+      - name: Build backend, test and bundle with Tauri
         run: ./scripts/Build-Tauri.ps1
       - name: Stage downloadable packages
         run: ./scripts/Package-Tauri.ps1
@@ -95,7 +96,7 @@ jobs:
             $taskJobsJson=gh api "repos/$env:GH_REPO/actions/runs/$env:BUILD_RUN_ID/jobs?per_page=100"
             if ($LASTEXITCODE -ne 0) { throw 'Build job lookup failed' }
             $taskBuilds=@(($taskJobsJson | ConvertFrom-Json).jobs | Where-Object name -like 'build (*)')
-            if ($taskBuilds.Count -ne 3 -or @($taskBuilds | Where-Object conclusion -ne 'success').Count) { throw 'All three native builds must succeed before reusing packages' }
+            if ($taskBuilds.Count -ne 3 -or @($taskBuilds | Where-Object conclusion -ne 'success').Count) { throw 'All three builds must succeed before reusing packages' }
             $taskSource=$taskRun.head_sha
           }
           "SOURCE_SHA=$taskSource" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8

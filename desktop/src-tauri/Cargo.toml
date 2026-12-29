@@ -1,6 +1,6 @@
 [package]
 name = "divoom-pc-monitor"
-version = "1.4.0"
+version = "1.4.1"
 description = "Divoom PC hardware monitor"
 edition = "2021"
 [build-dependencies]

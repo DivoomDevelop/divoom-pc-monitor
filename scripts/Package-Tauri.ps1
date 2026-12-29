@@ -20,7 +20,9 @@ if ($IsWindows) {
     if ($taskInstaller.Count -ne 1) { throw 'Expected one NSIS installer' }
     Copy-Item -LiteralPath $taskInstaller.FullName -Destination (Join-Path $taskOutput "DivoomPCMonitor-win-x64-v$taskVersion-setup.exe")
 } else {
-    $taskArch=if ([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -eq 'Arm64') { 'arm64' } else { 'x64' }
+    $taskCrossArm=$IsMacOS -and $env:DIVOOM_BUILD_TARGET -eq 'mac-arm64' -and [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'Arm64'
+    if ($taskCrossArm) { $taskRelease=Join-Path $taskRoot 'desktop/src-tauri/target/aarch64-apple-darwin/release' }
+    $taskArch=if ($taskCrossArm -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -eq 'Arm64') { 'arm64' } else { 'x64' }
     $taskDmg=Get-ChildItem -LiteralPath (Join-Path $taskRelease 'bundle/dmg') -Filter "DivoomPCMonitor_${taskVersion}_*.dmg" -File
     if ($taskDmg.Count -ne 1) { throw 'Expected one Mac DMG' }
     Copy-Item -LiteralPath $taskDmg.FullName -Destination (Join-Path $taskOutput "DivoomPCMonitor-mac-$taskArch-v$taskVersion.dmg")
