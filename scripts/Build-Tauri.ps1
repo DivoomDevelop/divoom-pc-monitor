@@ -57,8 +57,19 @@ try {
         foreach ($taskFile in Get-ChildItem -LiteralPath $taskBackend -Recurse -File) {
             $taskKind=& /usr/bin/file -b $taskFile.FullName
             if ($taskKind -like '*Mach-O*') {
-                & codesign --force --entitlements (Join-Path $taskRoot 'macos/entitlements.plist') --sign - $taskFile.FullName
+                $taskSignArgs=@('--force','--entitlements',(Join-Path $taskRoot 'macos/entitlements.plist'),'--sign','-',$taskFile.FullName)
+                $taskSignLog=& codesign @taskSignArgs 2>&1
+                $taskSignLog | ForEach-Object { Write-Host $_ }
+                if ($LASTEXITCODE -ne 0 -and $taskSignLog -match 'timestamps differ by') {
+                    # A pre-signed .NET dylib can contain conflicting signing times.
+                    # Only replace the signature in the staged copy, then verify it.
+                    & codesign --remove-signature $taskFile.FullName
+                    Assert-Tool 'Remove stale Mac signature'
+                    & codesign @taskSignArgs
+                }
                 Assert-Tool 'Mac backend ad-hoc signing'
+                & codesign --verify --strict $taskFile.FullName
+                Assert-Tool 'Mac backend signature verification'
             }
         }
         if ($taskCrossArm) {

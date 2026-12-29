@@ -6,6 +6,10 @@ on:
         description: Version tag (for example v1.3.0)
         required: true
         type: string
+      source_sha:
+        description: Repackage a tagged commit using this workflow's Build-Tauri.ps1 (optional full SHA)
+        required: false
+        type: string
       build_run_id:
         description: Reuse a completed run with three successful builds (optional)
         required: false
@@ -44,6 +48,20 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+      - name: Validate pinned source and load the packaging script
+        if: inputs.source_sha != ''
+        env:
+          PACKAGE_SOURCE: ${{ inputs.source_sha }}
+        run: |
+          if ($env:PACKAGE_SOURCE -notmatch '^[0-9a-f]{40}$' -or (git rev-parse HEAD) -ne $env:PACKAGE_SOURCE) { throw 'Expected a pinned source commit' }
+          if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+$') { throw 'Expected a version tag' }
+          git fetch --depth=1 origin "refs/tags/${env:RELEASE_TAG}:refs/tags/${env:RELEASE_TAG}" $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0 -or (git rev-parse "refs/tags/${env:RELEASE_TAG}^{commit}") -ne $env:PACKAGE_SOURCE) { throw 'Tag and source differ' }
+          if (Test-Path scripts/Repackage-Tauri.ps1) { throw 'Unexpected packaging script' }
+          git show "${env:GITHUB_SHA}:scripts/Build-Tauri.ps1" > scripts/Repackage-Tauri.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Packaging script lookup failed' }
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: '10.0.401'
@@ -59,7 +77,7 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           if ($LASTEXITCODE -ne 0) { throw 'Rust install failed' }
       - name: Build backend, test and bundle with Tauri
-        run: ./scripts/Build-Tauri.ps1
+        run: ${{ inputs.source_sha && './scripts/Repackage-Tauri.ps1' || './scripts/Build-Tauri.ps1' }}
       - name: Stage downloadable packages
         run: ./scripts/Package-Tauri.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -81,13 +99,14 @@ jobs:
       GH_REPO: ${{ github.repository }}
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
       BUILD_RUN_ID: ${{ inputs.build_run_id || github.run_id }}
+      PACKAGE_SOURCE: ${{ inputs.source_sha || github.sha }}
     steps:
       - name: Select and validate package source
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
           if ($env:BUILD_RUN_ID -notmatch '^\d+$') { throw 'Invalid build run ID' }
-          $taskSource=$env:GITHUB_SHA
+          $taskSource=$env:PACKAGE_SOURCE
           if ($env:BUILD_RUN_ID -ne $env:GITHUB_RUN_ID) {
             $taskRunJson=gh api "repos/$env:GH_REPO/actions/runs/$env:BUILD_RUN_ID"
             if ($LASTEXITCODE -ne 0) { throw 'Build run lookup failed' }
